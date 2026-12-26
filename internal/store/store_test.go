@@ -20,11 +20,11 @@ func TestSaveGetList(t *testing.T) {
 
 	client := scenario.NewClient(srv.URL, "s3cr3t")
 	run := report.FromResults(srv.URL, time.Now(), scenario.RunAll(client))
-	if run.Total != 4 {
-		t.Fatalf("expected 4 scenarios, got %d", run.Total)
+	if run.Total != 6 {
+		t.Fatalf("expected 6 scenarios, got %d", run.Total)
 	}
-	if run.Failed != 3 { // duplicate, concurrent, replay leak; forged is rejected
-		t.Fatalf("naive target should fail 3 scenarios, got %d", run.Failed)
+	if run.Failed != 3 { // the three money leaks; forged rejected; endpoint clean (not leaky)
+		t.Fatalf("naive non-leaky target should fail 3 scenarios, got %d", run.Failed)
 	}
 
 	st, err := store.OpenSQLite(":memory:")
@@ -46,8 +46,8 @@ func TestSaveGetList(t *testing.T) {
 	if got.ID != id || got.Total != run.Total || got.Failed != run.Failed {
 		t.Errorf("round-trip mismatch: %+v", got)
 	}
-	if len(got.Findings) != 4 {
-		t.Fatalf("expected 4 findings back, got %d", len(got.Findings))
+	if len(got.Findings) != 6 {
+		t.Fatalf("expected 6 findings back, got %d", len(got.Findings))
 	}
 	if got.Findings[0].PaidInStr == "" || got.Findings[0].CreditedStr == "" {
 		t.Error("money strings not reconstructed on read")

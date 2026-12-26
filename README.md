@@ -45,6 +45,8 @@ withdrew tens of millions they didn't have.
 
 ## What it checks
 
+**Money — does the balance come out right?**
+
 | Scenario | What happens | A correct system… |
 |---|---|---|
 | **Paid once, confirmation arrived twice** | provider retries the webhook | credits once |
@@ -52,8 +54,16 @@ withdrew tens of millions they didn't have.
 | **An old receipt was replayed later** | attacker replays a captured copy | ignores the replay |
 | **Someone inflated the amount on a receipt** | attacker edits the amount, no secret | rejects it, credits nothing |
 
-Adding another is a single value in `internal/scenario/catalog.go` — nothing else
-changes.
+**Endpoint — does the webhook keep its secrets?**
+
+| Scenario | What happens | A correct system… |
+|---|---|---|
+| **The error message told me too much** | a bad request triggers an error | replies generically — no stack trace, no secret |
+| **A crafted reference reached the database** | a reference carries a SQL metacharacter | treats it as data — no DB error surfaces (error-based SQLi) |
+
+Money scenarios report *paid in vs credited*; endpoint scenarios report the
+*evidence* of what leaked. Adding another is a single value in
+`internal/scenario/catalog.go` — nothing else changes.
 
 ## Try it (no real payment system involved)
 
@@ -78,6 +88,16 @@ go run ./cmd/exactchange -target http://127.0.0.1:8099
 #     "Looks fixed" is not fixed. Then try -mode fixed → exact change everywhere.
 ```
 
+Add `-leaky` to make the target also spill internals on a bad request — what the
+endpoint checks catch:
+
+```bash
+go run ./cmd/mockbank -mode fixed -leaky -addr 127.0.0.1:8099
+go run ./cmd/exactchange -target http://127.0.0.1:8099
+#   → money PASSES, but both endpoint checks FAIL and print the leaked evidence
+#     (the signing secret in a stack trace; a DB error from a crafted reference)
+```
+
 Export a report instead of printing:
 
 ```bash
@@ -98,6 +118,15 @@ every report exports to HTML, Markdown or JSON. Point it only at systems you own
 
 Point `exactchange` (or the dashboard) at any endpoint you own with `-target` and
 `-secret`. **Only test systems you own or are authorised to test.**
+
+## Mobile companion (Android)
+
+[`android/`](android/) is a Jetpack Compose app that demonstrates **hardware-backed
+approval** of a run: it generates a non-exportable EC P-256 key in the Android
+Keystore (StrongBox when available, else the TEE) and signs an approval token a
+server can verify without the private key ever leaving the phone. See
+[android/README.md](android/README.md) for the security model and the server
+pairing design. Build: `cd android && ./gradlew :app:assembleDebug`.
 
 ## How it's built
 

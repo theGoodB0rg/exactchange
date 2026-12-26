@@ -77,47 +77,83 @@ function renderRun(run) {
     `<a href="/api/runs/${run.id}/report?format=json">JSON</a>`;
 
   const leak = run.findings.reduce((s, f) => s + (f.pass ? 0 : Math.max(0, f.leak_kobo)), 0);
+  const moneyFails = run.findings.filter((f) => f.has_money && !f.pass).length;
+  const endpointFails = run.findings.filter((f) => !f.has_money && !f.pass).length;
   const hero = $("#hero");
   if (leak > 0) {
     hero.className = "hero leak";
     hero.innerHTML =
       `<div class="label">Money created out of nothing</div>` +
       `<div class="amount" id="count">₦0.00</div>` +
-      `<div class="sub">across ${run.failed} failing scenario(s) — this is what an attacker or a retry could mint</div>`;
+      `<div class="sub">across ${moneyFails} money scenario(s) — what an attacker or a retry could mint</div>`;
     countUp($("#count"), leak);
+  } else if (endpointFails > 0) {
+    hero.className = "hero warn";
+    hero.innerHTML =
+      `<div class="label">Exact change — but the endpoint talks too much</div>` +
+      `<div class="amount">!</div>` +
+      `<div class="sub">no money leaked, but ${endpointFails} endpoint check(s) disclosed internals</div>`;
   } else {
     hero.className = "hero clean";
     hero.innerHTML =
       `<div class="label">Exact change</div>` +
       `<div class="amount">✓</div>` +
-      `<div class="sub">every scenario credited exactly what was paid</div>`;
+      `<div class="sub">every scenario passed — nothing minted, nothing leaked</div>`;
   }
 
-  $("#cards").innerHTML = run.findings.map(card).join("");
+  let group = "";
+  $("#cards").innerHTML = run.findings
+    .map((f) => {
+      let head = "";
+      if (f.group !== group) {
+        group = f.group;
+        head = `<h3 class="group-head">${group === "money"
+          ? "Money — does the balance come out right?"
+          : "Endpoint — does the webhook keep its secrets?"}</h3>`;
+      }
+      return head + card(f);
+    })
+    .join("");
 }
 
 function card(f) {
   const mark = f.error ? "⚠️" : f.pass ? "✓" : "✗";
   const cls = f.pass && !f.error ? "pass" : "fail";
-  const money =
-    `<div class="m"><span>Paid in</span><b>${f.paid_in}</b></div>` +
-    `<div class="m"><span>Credited</span><b>${f.credited}</b></div>` +
-    (!f.pass && !f.error ? `<div class="m leak"><span>Out of nothing</span><b>${f.leak}</b></div>` : "");
+
+  // Body differs by kind: money scenarios show paid-in vs credited; endpoint
+  // scenarios show the evidence of what leaked.
+  let body;
+  if (f.has_money) {
+    body =
+      `<div class="money">` +
+      `<div class="m"><span>Paid in</span><b>${f.paid_in}</b></div>` +
+      `<div class="m"><span>Credited</span><b>${f.credited}</b></div>` +
+      (!f.pass && !f.error ? `<div class="m leak"><span>Out of nothing</span><b>${f.leak}</b></div>` : "") +
+      `</div>`;
+  } else if (!f.pass && !f.error && f.evidence) {
+    body = `<pre class="evidence">${escape(f.evidence)}</pre>`;
+  } else {
+    body = "";
+  }
 
   let verdict, detail = "";
   if (f.error) {
     verdict = `<p class="verdict fail">COULD NOT RUN — ${escape(f.error)}</p>`;
   } else if (f.pass) {
-    verdict = `<p class="verdict pass">PASS — the balance matches what was paid.</p>`;
+    verdict = `<p class="verdict pass">PASS — ${f.has_money
+      ? "the balance matches what was paid."
+      : "nothing sensitive was disclosed."}</p>`;
   } else {
-    verdict = `<p class="verdict fail">FAIL — the balance does not match what was paid.</p>`;
+    verdict = `<p class="verdict fail">FAIL — ${f.has_money
+      ? "the balance does not match what was paid."
+      : "the endpoint disclosed something it should not."}</p>`;
     detail = `<div class="detail"><p><b>Why:</b> ${escape(oneline(f.why))}</p><p><b>Fix:</b> ${escape(oneline(f.fix))}</p></div>`;
   }
 
   return `<div class="card ${cls}">
     <div class="name"><span class="mark">${mark}</span>${escape(f.name)}</div>
     <p class="plain">${escape(oneline(f.plain))} A correct system should ${escape(f.expect)}.</p>
-    <div class="money">${money}</div>
+    ${body}
     ${verdict}${detail}
   </div>`;
 }

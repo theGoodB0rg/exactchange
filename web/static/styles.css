@@ -65,10 +65,15 @@ button:hover{filter:brightness(1.07)} button:disabled{opacity:.6; cursor:progres
 }
 .hero.clean{border-color:var(--green-dim)}
 .hero.leak{border-color:var(--red-dim)}
+.hero.warn{border-color:#8a6d1f}
 .hero .label{color:var(--dim); font-size:13px; text-transform:uppercase; letter-spacing:.14em}
 .hero .amount{font-size:46px; font-weight:800; margin:6px 0 2px; font-variant-numeric:tabular-nums}
-.hero.leak .amount{color:var(--red)} .hero.clean .amount{color:var(--green)}
+.hero.leak .amount{color:var(--red)} .hero.clean .amount{color:var(--green)} .hero.warn .amount{color:var(--accent)}
 .hero .sub{color:var(--dim); font-size:14px}
+
+.group-head{font-size:12px; letter-spacing:.12em; text-transform:uppercase; color:var(--muted); margin:18px 0 4px; font-weight:700}
+.group-head:first-child{margin-top:0}
+.evidence{font-family:ui-monospace,Consolas,monospace; font-size:12.5px; line-height:1.45; background:#0c0e13; border:1px solid var(--line); border-radius:8px; padding:10px 12px; color:#ffcdcd; overflow-x:auto; margin:0 0 10px; white-space:pre-wrap; word-break:break-word}
 
 /* scenario cards */
 .cards{display:grid; gap:12px}

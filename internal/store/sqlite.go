@@ -57,9 +57,9 @@ func (s *SQLite) Save(ctx context.Context, run report.Run) (string, error) {
 	}
 
 	stmt, err := tx.PrepareContext(ctx,
-		`INSERT INTO findings(run_id,ord,name,plain,expect,pass,
-		   paid_in_kobo,credited_kobo,expected_kobo,leak_kobo,why,fix,error)
-		 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`)
+		`INSERT INTO findings(run_id,ord,grp,name,plain,expect,pass,has_money,
+		   paid_in_kobo,credited_kobo,expected_kobo,leak_kobo,evidence,why,fix,error)
+		 VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`)
 	if err != nil {
 		return "", err
 	}
@@ -67,9 +67,9 @@ func (s *SQLite) Save(ctx context.Context, run report.Run) (string, error) {
 
 	for i, f := range run.Findings {
 		if _, err = stmt.ExecContext(ctx,
-			id, i, f.Name, f.Plain, f.Expect, boolToInt(f.Pass),
+			id, i, f.Group, f.Name, f.Plain, f.Expect, boolToInt(f.Pass), boolToInt(f.HasMoney),
 			f.PaidIn, f.Credited, f.Expected, f.Leak,
-			nullable(f.Why), nullable(f.Fix), nullable(f.Error)); err != nil {
+			nullable(f.Evidence), nullable(f.Why), nullable(f.Fix), nullable(f.Error)); err != nil {
 			return "", fmt.Errorf("insert finding %d: %w", i, err)
 		}
 	}
@@ -94,8 +94,8 @@ func (s *SQLite) Get(ctx context.Context, id string) (StoredRun, error) {
 	}
 
 	rows, err := s.db.QueryContext(ctx,
-		`SELECT name,plain,expect,pass,paid_in_kobo,credited_kobo,
-		        expected_kobo,leak_kobo,why,fix,error
+		`SELECT grp,name,plain,expect,pass,has_money,paid_in_kobo,credited_kobo,
+		        expected_kobo,leak_kobo,evidence,why,fix,error
 		 FROM findings WHERE run_id=? ORDER BY ord`, id)
 	if err != nil {
 		return out, err
@@ -103,15 +103,16 @@ func (s *SQLite) Get(ctx context.Context, id string) (StoredRun, error) {
 	defer rows.Close()
 	for rows.Next() {
 		var f report.Finding
-		var pass int
-		var why, fix, errStr sql.NullString
-		if err := rows.Scan(&f.Name, &f.Plain, &f.Expect, &pass,
+		var pass, hasMoney int
+		var evidence, why, fix, errStr sql.NullString
+		if err := rows.Scan(&f.Group, &f.Name, &f.Plain, &f.Expect, &pass, &hasMoney,
 			&f.PaidIn, &f.Credited, &f.Expected, &f.Leak,
-			&why, &fix, &errStr); err != nil {
+			&evidence, &why, &fix, &errStr); err != nil {
 			return out, err
 		}
 		f.Pass = pass != 0
-		f.Why, f.Fix, f.Error = why.String, fix.String, errStr.String
+		f.HasMoney = hasMoney != 0
+		f.Evidence, f.Why, f.Fix, f.Error = evidence.String, why.String, fix.String, errStr.String
 		f.PaidInStr = money.Kobo(f.PaidIn).String()
 		f.CreditedStr = money.Kobo(f.Credited).String()
 		f.LeakStr = money.Kobo(f.Leak).String()

@@ -80,29 +80,39 @@ func (c *Client) Event(ref string, amount money.Kobo, account string) []byte {
 // provider that retried, or an attacker replaying a captured copy.
 func (c *Client) SendWebhook(ref string, amount money.Kobo, account string) (int, error) {
 	body := event(ref, amount, account)
-	return c.send(body, c.sign(body))
+	status, _, err := c.do(body, c.sign(body))
+	return status, err
 }
 
 // SendRaw delivers a chosen body with a chosen signature, for tampering and
 // forgery scenarios.
 func (c *Client) SendRaw(body []byte, signature string) (int, error) {
-	return c.send(body, signature)
+	status, _, err := c.do(body, signature)
+	return status, err
 }
 
-func (c *Client) send(body []byte, signature string) (int, error) {
+// SendProbe delivers a body and returns the response status and body text, for
+// endpoint scenarios that inspect what the server says back (error leakage).
+func (c *Client) SendProbe(body []byte, signature string) (int, string, error) {
+	return c.do(body, signature)
+}
+
+// do performs one webhook POST and returns the status and a capped copy of the
+// response body.
+func (c *Client) do(body []byte, signature string) (int, string, error) {
 	req, err := http.NewRequest(http.MethodPost, c.BaseURL+"/webhook", bytes.NewReader(body))
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-Signature", signature)
 	resp, err := c.HTTP.Do(req)
 	if err != nil {
-		return 0, err
+		return 0, "", err
 	}
 	defer resp.Body.Close()
-	_, _ = io.Copy(io.Discard, resp.Body)
-	return resp.StatusCode, nil
+	b, _ := io.ReadAll(io.LimitReader(resp.Body, 8<<10)) // cap at 8 KiB
+	return resp.StatusCode, string(b), nil
 }
 
 // Burst delivers n copies of the same signed event as close to simultaneously
@@ -122,7 +132,7 @@ func (c *Client) Burst(n int, ref string, amount money.Kobo, account string) err
 		go func() {
 			defer wg.Done()
 			<-release // all goroutines wait here, then go at once
-			if _, err := c.send(body, sig); err != nil {
+			if _, _, err := c.do(body, sig); err != nil {
 				errs <- err
 			}
 		}()

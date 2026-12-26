@@ -2,6 +2,7 @@ package scenario_test
 
 import (
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/theGoodB0rg/exactchange/internal/mockbank"
@@ -10,54 +11,83 @@ import (
 
 const secret = "test-secret"
 
-// target spins up an in-process mockbank in the given mode and returns a client
-// pointed at it. No real network, no ports — the whole money path under test.
-func target(t *testing.T, mode mockbank.Mode) *scenario.Client {
+// target spins up an in-process mockbank and returns a client pointed at it.
+func target(t *testing.T, mode mockbank.Mode, leaky bool) *scenario.Client {
 	t.Helper()
-	srv := httptest.NewServer(mockbank.New(mode, secret).Routes())
+	srv := httptest.NewServer(mockbank.New(mode, secret).SetLeaky(leaky).Routes())
 	t.Cleanup(srv.Close)
 	return scenario.NewClient(srv.URL, secret)
 }
 
-func TestDuplicateDelivery_NaiveLeaks(t *testing.T) {
-	c := target(t, mockbank.ModeNaive)
-	r := scenario.Run(c, scenario.DuplicateDelivery, scenario.NewAccount("t"))
+func run(t *testing.T, c *scenario.Client, s scenario.Scenario) scenario.Result {
+	t.Helper()
+	r := scenario.Run(c, s, scenario.NewAccount("t"))
 	if r.Err != nil {
-		t.Fatalf("run error: %v", r.Err)
+		t.Fatalf("%s: run error: %v", s.Name, r.Err)
 	}
+	return r
+}
+
+func TestDuplicateDelivery_NaiveLeaks(t *testing.T) {
+	r := run(t, target(t, mockbank.ModeNaive, false), scenario.DuplicateDelivery)
 	if r.Pass() {
-		t.Fatalf("naive mode should leak money, but the scenario passed")
+		t.Fatal("naive mode should leak money, but the scenario passed")
 	}
-	if r.Leak() != r.PaidIn { // one extra full credit
-		t.Errorf("leak = %s, want %s (one duplicate credit)", r.Leak(), r.PaidIn)
+	if r.Leak() != r.Outcome.PaidIn {
+		t.Errorf("leak = %s, want %s (one duplicate credit)", r.Leak(), r.Outcome.PaidIn)
 	}
 }
 
 func TestDuplicateDelivery_FixedGivesExactChange(t *testing.T) {
-	c := target(t, mockbank.ModeFixed)
-	r := scenario.Run(c, scenario.DuplicateDelivery, scenario.NewAccount("t"))
-	if r.Err != nil {
-		t.Fatalf("run error: %v", r.Err)
-	}
+	r := run(t, target(t, mockbank.ModeFixed, false), scenario.DuplicateDelivery)
 	if !r.Pass() {
-		t.Fatalf("fixed mode should give exact change, got credited=%s expected=%s",
-			r.Credited, r.Expected)
+		t.Fatalf("fixed mode should pass, got credited=%s expected=%s",
+			r.Outcome.Credited, r.Outcome.Expected)
 	}
 }
 
-// A tampered body with the wrong signature must be rejected: no credit at all.
-func TestForgedSignatureIsRejected(t *testing.T) {
-	c := target(t, mockbank.ModeFixed)
-	acct := scenario.NewAccount("t")
-	status, err := c.SendRaw([]byte(`{"event":"charge.success","data":{"reference":"x","amount":50000,"account":"`+acct+`","status":"success"}}`), "deadbeef")
-	if err != nil {
-		t.Fatalf("send error: %v", err)
+func TestConcurrentDelivery_RacyFails(t *testing.T) {
+	r := run(t, target(t, mockbank.ModeRacy, false), scenario.ConcurrentDelivery)
+	if r.Pass() {
+		t.Fatal("racy mode should lose the concurrent race, but it passed")
 	}
-	if status != 401 {
-		t.Errorf("forged signature got status %d, want 401", status)
+}
+
+func TestConcurrentDelivery_FixedPasses(t *testing.T) {
+	if !run(t, target(t, mockbank.ModeFixed, false), scenario.ConcurrentDelivery).Pass() {
+		t.Fatal("fixed mode should survive the burst")
 	}
-	bal, _ := c.Balance(acct)
-	if bal != 0 {
-		t.Errorf("forged webhook credited %s, want ₦0.00", bal)
+}
+
+func TestForgedAmount_AlwaysRejected(t *testing.T) {
+	// Signature integrity is mode-independent: a forged amount must never credit.
+	if !run(t, target(t, mockbank.ModeNaive, false), scenario.ForgedAmount).Pass() {
+		t.Fatal("a forged amount must be rejected")
+	}
+}
+
+func TestLeakyErrors(t *testing.T) {
+	// A careful server discloses nothing...
+	if !run(t, target(t, mockbank.ModeFixed, false), scenario.LeakyErrors).Pass() {
+		t.Error("non-leaky server should pass the disclosure check")
+	}
+	// ...a chatty one leaks internals (and, here, the secret).
+	r := run(t, target(t, mockbank.ModeFixed, true), scenario.LeakyErrors)
+	if r.Pass() {
+		t.Fatal("leaky server should fail the disclosure check")
+	}
+	if !strings.Contains(strings.ToLower(r.Outcome.Evidence), "secret") &&
+		!strings.Contains(strings.ToLower(r.Outcome.Evidence), "internal") {
+		t.Errorf("evidence should name what leaked, got %q", r.Outcome.Evidence)
+	}
+}
+
+func TestReferenceInjection(t *testing.T) {
+	if !run(t, target(t, mockbank.ModeFixed, false), scenario.ReferenceInjection).Pass() {
+		t.Error("non-leaky server should not surface a DB error")
+	}
+	r := run(t, target(t, mockbank.ModeFixed, true), scenario.ReferenceInjection)
+	if r.Pass() {
+		t.Fatal("leaky server should surface a DB error for a crafted reference")
 	}
 }

@@ -19,8 +19,10 @@ import (
 	"crypto/sha512"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
+	"strings"
 	"sync"
 	"time"
 
@@ -40,6 +42,7 @@ const (
 type Server struct {
 	mode   Mode
 	secret []byte
+	leaky  bool // when true, error responses spill internals (a second, separate bug)
 
 	mu        sync.Mutex
 	balances  map[string]money.Kobo
@@ -55,6 +58,11 @@ func New(mode Mode, secret string) *Server {
 		processed: map[string]bool{},
 	}
 }
+
+// SetLeaky toggles chatty error responses (stack traces, DB errors, config). It
+// is independent of the credit mode: a server can be money-correct yet still
+// leak internals on a bad request. Returns the server for chaining.
+func (s *Server) SetLeaky(v bool) *Server { s.leaky = v; return s }
 
 // webhook is the shape of a payment-success event, modelled on Paystack's.
 type webhook struct {
@@ -82,6 +90,13 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !s.verify(r.Header.Get("X-Signature"), body) {
+		if s.leaky {
+			// BUG (information disclosure): the error path dumps internals —
+			// a stack trace, the file that failed, and the expected signature.
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = io.WriteString(w, s.leakySignatureError(body))
+			return
+		}
 		http.Error(w, "bad signature", http.StatusUnauthorized)
 		return
 	}
@@ -93,6 +108,13 @@ func (s *Server) handleWebhook(w http.ResponseWriter, r *http.Request) {
 	// Only successful charges move money.
 	if ev.Event != "charge.success" || ev.Data.Status != "success" {
 		w.WriteHeader(http.StatusOK)
+		return
+	}
+	// BUG (error-based SQLi): in leaky mode the reference is concatenated into a
+	// query, so a quote breaks it and the driver error is returned to the caller.
+	if s.leaky && strings.ContainsAny(ev.Data.Reference, `'"`) {
+		w.WriteHeader(http.StatusInternalServerError)
+		_, _ = io.WriteString(w, leakyQueryError(ev.Data.Reference))
 		return
 	}
 	s.credit(ev)
@@ -150,6 +172,36 @@ func (s *Server) handleBalance(w http.ResponseWriter, r *http.Request) {
 		"account": acct,
 		"amount":  int64(bal),
 	})
+}
+
+// leakySignatureError is the verbose body a careless endpoint returns on a bad
+// signature: a stack trace with internal file paths, a config dump that includes
+// the signing secret, and the expected signature. Every line of this is a real
+// disclosure pattern seen in the wild.
+func (s *Server) leakySignatureError(body []byte) string {
+	mac := hmac.New(sha512.New, s.secret)
+	mac.Write(body)
+	expected := hex.EncodeToString(mac.Sum(nil))
+	return fmt.Sprintf(`{"error":"signature verification failed"}
+panic: webhook signature mismatch
+goroutine 42 [running]:
+merchant/internal/webhook.verify(...)
+	C:/app/internal/webhook/verify.go:42 +0x1a9
+merchant/internal/webhook.Handle(...)
+	C:/app/internal/webhook/handler.go:88 +0x2f4
+config: {"signing_secret":%q,"db":"postgres://merchant@db/ledger"}
+expected signature: %s
+`, string(s.secret), expected)
+}
+
+// leakyQueryError is the body an endpoint returns when the reference was
+// concatenated into SQL and a quote broke the query — classic error-based SQLi.
+func leakyQueryError(ref string) string {
+	return fmt.Sprintf(`{"error":"internal server error"}
+pq: syntax error at or near "'"
+query: SELECT id FROM credits WHERE reference='%s' LIMIT 1
+	C:/app/internal/ledger/credit.go:57
+`, ref)
 }
 
 // verify recomputes the HMAC-SHA512 of the raw body and compares it in constant

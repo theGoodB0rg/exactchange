@@ -17,10 +17,12 @@ const Version = "0.1.0"
 // Finding is one scenario's outcome, flattened so it serialises cleanly (no
 // function values) and renders identically in every format.
 type Finding struct {
+	Group       string `json:"group"` // "money" | "endpoint"
 	Name        string `json:"name"`
 	Plain       string `json:"plain"`
 	Expect      string `json:"expect"`
 	Pass        bool   `json:"pass"`
+	HasMoney    bool   `json:"has_money"`
 	PaidIn      int64  `json:"paid_in_kobo"`
 	Credited    int64  `json:"credited_kobo"`
 	Expected    int64  `json:"expected_kobo"`
@@ -28,6 +30,7 @@ type Finding struct {
 	PaidInStr   string `json:"paid_in"`
 	CreditedStr string `json:"credited"`
 	LeakStr     string `json:"leak"`
+	Evidence    string `json:"evidence,omitempty"`
 	Why         string `json:"why,omitempty"`
 	Fix         string `json:"fix,omitempty"`
 	Error       string `json:"error,omitempty"`
@@ -58,18 +61,22 @@ func FromResults(target string, started time.Time, results []scenario.Result) Ru
 		Findings:  make([]Finding, 0, len(results)),
 	}
 	for _, r := range results {
+		o := r.Outcome
 		f := Finding{
+			Group:       string(r.Scenario.Group),
 			Name:        r.Scenario.Name,
 			Plain:       r.Scenario.Plain,
 			Expect:      r.Scenario.Expect,
 			Pass:        r.Pass(),
-			PaidIn:      int64(r.PaidIn),
-			Credited:    int64(r.Credited),
-			Expected:    int64(r.Expected),
+			HasMoney:    o.HasMoney,
+			PaidIn:      int64(o.PaidIn),
+			Credited:    int64(o.Credited),
+			Expected:    int64(o.Expected),
 			Leak:        int64(r.Leak()),
-			PaidInStr:   r.PaidIn.String(),
-			CreditedStr: r.Credited.String(),
+			PaidInStr:   o.PaidIn.String(),
+			CreditedStr: o.Credited.String(),
 			LeakStr:     money.Kobo(r.Leak()).String(),
+			Evidence:    o.Evidence,
 		}
 		if r.Err != nil {
 			f.Error = r.Err.Error()

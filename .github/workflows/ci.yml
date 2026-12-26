@@ -62,3 +62,13 @@ jobs:
           sleep 1
           ./bin/exactchange -target http://127.0.0.1:8101 -no-color
           echo "✓ tester correctly passed the idempotent target"
+
+      - name: FAIL a leaky target — the endpoint checks must catch disclosure
+        run: |
+          ./bin/mockbank -mode fixed -leaky -addr 127.0.0.1:8102 &
+          sleep 1
+          if ./bin/exactchange -target http://127.0.0.1:8102 -no-color; then
+            echo "::error::tester passed a leaky target — it missed the disclosure"
+            exit 1
+          fi
+          echo "✓ tester correctly failed a money-correct but chatty endpoint"

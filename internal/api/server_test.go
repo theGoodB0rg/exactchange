@@ -50,8 +50,8 @@ func TestRunFlow(t *testing.T) {
 	}
 	json.NewDecoder(resp.Body).Decode(&created)
 	resp.Body.Close()
-	if created.Total != 4 || created.Failed != 3 {
-		t.Fatalf("naive target: total=%d failed=%d, want 4/3", created.Total, created.Failed)
+	if created.Total != 6 || created.Failed != 3 {
+		t.Fatalf("naive target: total=%d failed=%d, want 6/3", created.Total, created.Failed)
 	}
 
 	// list
