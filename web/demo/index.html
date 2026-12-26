@@ -60,5 +60,16 @@
 
 <footer class="foot">ExactChange · payment-integration resilience tester · <a href="https://github.com/theGoodB0rg/exactchange" style="color:var(--dim)" target="_blank" rel="noopener">github.com/theGoodB0rg/exactchange</a></footer>
 <script src="app.js"></script>
+<script>
+// Privacy-respecting visit beacon to my own first-party analytics (the
+// LeakyLedger lab). No cookies set cross-site; honours Do Not Track / GPC.
+try {
+  if (navigator.doNotTrack !== '1' && !navigator.globalPrivacyControl) {
+    var u = 'https://leakyledger-lab.fly.dev/api/collect?p=/exactchange-demo';
+    if (navigator.sendBeacon) navigator.sendBeacon(u);
+    else fetch(u, { method: 'POST', mode: 'no-cors', keepalive: true });
+  }
+} catch (e) {}
+</script>
 </body>
 </html>
