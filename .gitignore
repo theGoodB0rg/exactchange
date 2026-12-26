@@ -1,0 +1,13 @@
+/bin/
+*.exe
+*.out
+*.test
+# runtime artifacts
+*.db
+*.db-wal
+*.db-shm
+*.log
+/android/.gradle/
+/android/build/
+/android/app/build/
+/android/local.properties

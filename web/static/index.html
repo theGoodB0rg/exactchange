@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExactChange — does your checkout give exact change?</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ffc84a'/><circle cx='16' cy='16' r='14' fill='none' stroke='%23b4821f' stroke-width='2'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='700' fill='%231a1405' text-anchor='middle'>%E2%82%A6</text></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="coin" width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#ffc84a"/><circle cx="16" cy="16" r="14" fill="none" stroke="#b4821f" stroke-width="2"/><text x="16" y="22" font-size="18" font-family="sans-serif" font-weight="700" fill="#1a1405" text-anchor="middle">₦</text></svg>
+    <div>
+      <h1>ExactChange</h1>
+      <p>Does your checkout give exact change?</p>
+    </div>
+  </div>
+  <a class="ghost" href="https://github.com/theGoodB0rg/exactchange" target="_blank" rel="noopener">About</a>
+</header>
+
+<main>
+  <section class="panel run-panel">
+    <h2>Run a test</h2>
+    <p class="muted">Send realistic payment trouble at an endpoint, then check one thing: does the balance equal what was actually paid in?</p>
+    <form id="run-form">
+      <label>Target endpoint
+        <input id="target" type="text" value="http://127.0.0.1:8099" spellcheck="false" autocomplete="off">
+      </label>
+      <label>Signing secret
+        <input id="secret" type="password" value="test-secret" autocomplete="off">
+      </label>
+      <button id="run-btn" type="submit">Run tests</button>
+    </form>
+    <p class="note">⚠️ Test only systems you own or are authorised to test. The secret is used to sign requests and is never stored.</p>
+    <p class="hint">No target yet? Start the bundled practice server: <code>go run ./cmd/mockbank -mode naive -addr 127.0.0.1:8099</code></p>
+  </section>
+
+  <section class="panel results" id="results" hidden>
+    <div class="result-head">
+      <div class="tally" id="tally"></div>
+      <div class="exports" id="exports"></div>
+    </div>
+    <div class="hero" id="hero"></div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="panel history">
+    <h2>History</h2>
+    <ul id="history" class="history-list"><li class="muted">No runs yet.</li></ul>
+  </section>
+</main>
+
+<footer class="foot">ExactChange · payment-integration resilience tester · results are plain money so anyone can read them</footer>
+<script src="app.js"></script>
+</body>
+</html>
