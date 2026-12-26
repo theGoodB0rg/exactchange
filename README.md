@@ -6,6 +6,12 @@
 [![Go](https://img.shields.io/badge/Go-1.26-00ADD8?logo=go&logoColor=white)](go.mod)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
+### ▶ [Try the live demo](https://thegoodb0rg.github.io/exactchange/) — runs in your browser, no setup
+
+Flip the target from *naïve* to *correct* and watch the double-credit disappear.
+The demo simulates the endpoint in your browser; the Go tool below runs the same
+checks over HTTP against real endpoints.
+
 A customer pays ₦500. A correct payment system credits ₦500 — not ₦1,000, not
 ₦0. ExactChange fires the kind of trouble real networks and real attackers create
 at a payment endpoint, then checks one thing:

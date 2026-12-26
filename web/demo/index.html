@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ExactChange — does your checkout give exact change?</title>
+<meta name="description" content="Crediting a payment twice is one of the most expensive bugs in fintech. ExactChange fires duplicate, replayed and raced payment webhooks at a checkout and shows, in plain money, whether the balance stayed correct. Try the live demo.">
+<meta property="og:title" content="ExactChange — does your checkout give exact change?">
+<meta property="og:description" content="Fire duplicate, replayed and raced payment webhooks at a checkout and see, in plain money, whether it double-credits. Interactive demo — flip the target and watch ₦ get minted.">
+<meta property="og:type" content="website">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='14' fill='%23ffc84a'/><circle cx='16' cy='16' r='14' fill='none' stroke='%23b4821f' stroke-width='2'/><text x='16' y='22' font-size='18' font-family='sans-serif' font-weight='700' fill='%231a1405' text-anchor='middle'>%E2%82%A6</text></svg>">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand">
+    <svg class="coin" width="34" height="34" viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="14" fill="#ffc84a"/><circle cx="16" cy="16" r="14" fill="none" stroke="#b4821f" stroke-width="2"/><text x="16" y="22" font-size="18" font-family="sans-serif" font-weight="700" fill="#1a1405" text-anchor="middle">₦</text></svg>
+    <div>
+      <h1>ExactChange</h1>
+      <p>Does your checkout give exact change?</p>
+    </div>
+  </div>
+  <a class="ghost" href="https://github.com/theGoodB0rg/exactchange" target="_blank" rel="noopener">View on GitHub →</a>
+</header>
+
+<main>
+  <section class="panel">
+    <p class="banner">▶ <b>Interactive demo.</b> This page simulates the payment endpoint <b>in your browser</b> so you can try it with no setup. The real tool is a <b>Go CLI + web dashboard</b> that runs these exact checks over HTTP against any endpoint you own — <a href="https://github.com/theGoodB0rg/exactchange" target="_blank" rel="noopener" style="color:var(--accent)">see the code</a>.</p>
+
+    <h2>Pick a target, then run the tests</h2>
+    <div class="controls">
+      <div class="targets">
+        <label class="opt"><input type="radio" name="mode" value="naive" checked>
+          <span>Naïve handler <small>credits on every delivery — the common bug</small></span></label>
+        <label class="opt"><input type="radio" name="mode" value="racy">
+          <span>Dedupes, but not atomically <small>passes the simple test, loses the race</small></span></label>
+        <label class="opt"><input type="radio" name="mode" value="fixed">
+          <span>Correct <small>checks and credits in one atomic step</small></span></label>
+      </div>
+      <label class="toggle"><input type="checkbox" id="leaky"> Chatty error logs <small style="color:var(--muted)">(leaks internals on bad requests)</small></label>
+      <button id="run-btn" type="button">Run tests</button>
+    </div>
+    <p class="chosen" id="chosen"></p>
+  </section>
+
+  <section class="panel results" id="results" hidden>
+    <div class="result-head">
+      <div class="tally" id="tally"></div>
+    </div>
+    <div class="hero" id="hero"></div>
+    <div class="cards" id="cards"></div>
+  </section>
+
+  <section class="panel">
+    <h2>What just happened</h2>
+    <p class="muted">A customer paid <b style="color:var(--ink)">₦500</b>. A correct system credits exactly ₦500. ExactChange delivers the kind of trouble real networks and attackers create — the same confirmation twice, twenty copies at once, an old receipt replayed, a tampered amount, a malformed request — and checks one thing: did the balance stay right, and did the endpoint keep its secrets? Flip the target above to <b style="color:var(--ink)">Correct</b> and uncheck the toggle to watch everything go green.</p>
+  </section>
+</main>
+
+<footer class="foot">ExactChange · payment-integration resilience tester · <a href="https://github.com/theGoodB0rg/exactchange" style="color:var(--dim)" target="_blank" rel="noopener">github.com/theGoodB0rg/exactchange</a></footer>
+<script src="app.js"></script>
+</body>
+</html>
